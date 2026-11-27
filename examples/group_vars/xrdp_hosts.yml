@@ -1,0 +1,10 @@
+---
+xrdp_max_sessions: 20
+xrdp_allowed_group: rdpusers
+xrdp_extra_packages:
+  - MozillaFirefox
+  - mousepad
+xrdp_audio_enabled: true
+xrdp_firewall_open: true
+xrdp_firewall_sources:
+  - 192.0.2.0/24

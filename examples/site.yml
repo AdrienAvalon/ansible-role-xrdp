@@ -1,0 +1,16 @@
+---
+- name: Postes de bureau à distance xrdp
+  hosts: xrdp_hosts
+  gather_facts: false
+  pre_tasks:
+    # Les modules d'ansible-core récents n'acceptent plus le Python 3.6 de
+    # Leap 15.6 : python311 est installé avant la collecte des faits.
+    - name: Installer Python 3.11
+      ansible.builtin.raw: test -x /usr/bin/python3.11 && echo present || zypper --non-interactive install python311
+      register: xrdp_example_python
+      changed_when: "'present' not in xrdp_example_python.stdout"
+
+    - name: Collecter les faits
+      ansible.builtin.setup:
+  roles:
+    - role: xrdp

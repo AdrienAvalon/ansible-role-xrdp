@@ -1,0 +1,16 @@
+---
+# Inventaire d'exemple : noms et adresses de documentation (RFC 2606, RFC 5737).
+all:
+  children:
+    xrdp_hosts:
+      hosts:
+        desktop01.example.org:
+          ansible_host: 192.0.2.10
+        desktop02.example.org:
+          ansible_host: 192.0.2.11
+      vars:
+        ansible_user: admin
+        ansible_become: true
+        # Leap 15.6 fournit Python 3.6 par défaut, trop ancien pour les
+        # modules d'ansible-core récents : installer python311 au préalable.
+        ansible_python_interpreter: /usr/bin/python3.11
