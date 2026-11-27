@@ -205,4 +205,4 @@ rôles. Ont été retirés pour qu'il fonctionne seul :
 
 ## Licence
 
-Aucune licence n'est encore choisie pour ce dépôt.
+[MIT](LICENSE).

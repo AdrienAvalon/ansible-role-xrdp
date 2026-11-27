@@ -205,4 +205,4 @@ roles. The following were removed so that it works on its own:
 
 ## License
 
-No license has been chosen for this repository yet.
+[MIT](LICENSE).
