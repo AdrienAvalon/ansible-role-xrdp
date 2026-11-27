@@ -1,0 +1,11 @@
+---
+- name: Installer xrdp, xorgxrdp et le bureau XFCE
+  community.general.zypper:
+    name: "{{ xrdp_desktop_packages + xrdp_extra_packages }}"
+    state: present
+
+- name: Retirer xfce4-power-manager
+  community.general.zypper:
+    name: xfce4-power-manager
+    state: absent
+  when: xrdp_remove_power_manager | bool

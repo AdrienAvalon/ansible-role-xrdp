@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=xrdp audio quantum
+Comment=Stabilise le quantum PipeWire des sessions xrdp
+Exec=/usr/local/bin/xrdp-audio-tune
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

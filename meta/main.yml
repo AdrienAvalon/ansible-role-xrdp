@@ -1,0 +1,27 @@
+---
+galaxy_info:
+  # Espace de noms Galaxy à confirmer par l'auteur avant toute publication.
+  namespace: adriencros
+  role_name: xrdp
+  author: Adrien Cros
+  description: >-
+    Serveur xrdp multi-session (backend Xorg, TLS seul) avec bureau XFCE et
+    redirection audio PipeWire facultative, pour openSUSE Leap 15.6.
+  # Licence non encore choisie par l'auteur (terme SPDX « aucune déclaration »).
+  license: NOASSERTION
+  # Seule version d'ansible-core testée (voir requirements-dev.txt).
+  min_ansible_version: "2.22"
+  # Seule plateforme testée (voir molecule/). Le schéma d'ansible-lint ne
+  # connaît pas encore 15.6, d'où l'entrée dans .ansible-lint-ignore.
+  platforms:
+    - name: opensuse
+      versions:
+        - "15.6"
+  galaxy_tags:
+    - xrdp
+    - rdp
+    - xfce
+    - pipewire
+    - opensuse
+    - desktop
+dependencies: []

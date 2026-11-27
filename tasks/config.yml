@@ -1,0 +1,84 @@
+---
+# xrdp.ini et sesman.ini sont modifiés clé par clé avec ini_file, qui tient
+# compte des sections : la clé `port` existe à la fois dans [Globals] et dans
+# chaque section de backend ([Xorg] doit garder port=-1). Le reste des
+# fichiers fournis par le paquet est conservé.
+
+- name: Régler xrdp.ini [Globals] (port et TLS seul)
+  community.general.ini_file:
+    path: /etc/xrdp/xrdp.ini
+    section: Globals
+    option: "{{ item.option }}"
+    # Valeur vide : la clé est retirée et xrdp applique son propre défaut.
+    value: "{{ item.value if (item.value | string | length > 0) else omit }}"
+    state: "{{ 'present' if (item.value | string | length > 0) else 'absent' }}"
+    no_extra_spaces: true
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - {option: port, value: "{{ xrdp_port }}"}
+    - {option: security_layer, value: tls}
+    - {option: crypt_level, value: "{{ xrdp_crypt_level }}"}
+    - {option: certificate, value: "{{ xrdp_tls_cert_path }}"}
+    - {option: key_file, value: "{{ xrdp_tls_key_path }}"}
+    - {option: ssl_protocols, value: "{{ xrdp_tls_protocols }}"}
+    - {option: tls_ciphers, value: "{{ xrdp_tls_ciphers }}"}
+  loop_control:
+    label: "{{ item.option }}"
+  notify: Redémarrer xrdp
+
+- name: Retirer de xrdp.ini les backends autres que Xorg
+  community.general.ini_file:
+    path: /etc/xrdp/xrdp.ini
+    section: "{{ item }}"
+    state: absent
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ xrdp_disabled_backends }}"
+  notify: Redémarrer xrdp
+
+- name: Activer ou couper le canal son RDP (rdpsnd)
+  community.general.ini_file:
+    path: /etc/xrdp/xrdp.ini
+    section: Channels
+    option: rdpsnd
+    value: "{{ xrdp_audio_enabled | bool | ternary('true', 'false') }}"
+    no_extra_spaces: true
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Redémarrer la pile xrdp
+
+- name: Créer le groupe autorisé à se connecter
+  ansible.builtin.group:
+    name: "{{ xrdp_allowed_group }}"
+    state: present
+  when: xrdp_allowed_group | length > 0
+
+# sesman.ini est lu par xrdp-sesman : un changement redémarre sesman puis xrdp.
+- name: Régler sesman.ini (sécurité et politique de session)
+  community.general.ini_file:
+    path: /etc/xrdp/sesman.ini
+    section: "{{ item.section }}"
+    option: "{{ item.option }}"
+    value: "{{ item.value }}"
+    no_extra_spaces: true
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    # Jamais de session graphique root (le paquet livre AllowRootLogin=true).
+    - {section: Security, option: AllowRootLogin, value: "false"}
+    - {section: Security, option: MaxLoginRetry, value: "{{ xrdp_max_login_retry }}"}
+    - {section: Security, option: TerminalServerUsers, value: "{{ xrdp_allowed_group if xrdp_allowed_group | length > 0 else 'tsusers' }}"}
+    - {section: Security, option: AlwaysGroupCheck, value: "{{ (xrdp_allowed_group | length > 0) | ternary('true', 'false') }}"}
+    - {section: Sessions, option: MaxSessions, value: "{{ xrdp_max_sessions }}"}
+    - {section: Sessions, option: KillDisconnected, value: "{{ xrdp_kill_disconnected | bool | ternary('true', 'false') }}"}
+    - {section: Sessions, option: DisconnectedTimeLimit, value: "{{ xrdp_disconnected_timelimit }}"}
+    - {section: Sessions, option: IdleTimeLimit, value: "{{ xrdp_idle_timelimit }}"}
+    - {section: Sessions, option: Policy, value: "{{ xrdp_session_policy }}"}
+  loop_control:
+    label: "{{ item.section }}/{{ item.option }}"
+  notify: Redémarrer la pile xrdp

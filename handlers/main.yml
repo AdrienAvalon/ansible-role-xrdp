@@ -1,0 +1,17 @@
+---
+- name: Redémarrer xrdp
+  ansible.builtin.systemd_service:
+    name: xrdp
+    state: restarted
+  when: xrdp_service_state != 'stopped'
+
+# Ordre requis : sesman puis xrdp. Redémarrer sesman seul peut arrêter le
+# listener (BindsTo). Les sessions Xorg déjà ouvertes ne sont pas fermées.
+- name: Redémarrer la pile xrdp
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: restarted
+  loop:
+    - xrdp-sesman
+    - xrdp
+  when: xrdp_service_state != 'stopped'

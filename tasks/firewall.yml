@@ -1,0 +1,21 @@
+---
+- name: Ouvrir le port RDP à toute source de la zone
+  ansible.posix.firewalld:
+    zone: "{{ xrdp_firewall_zone }}"
+    port: "{{ xrdp_port }}/tcp"
+    permanent: true
+    immediate: true
+    state: enabled
+  when: xrdp_firewall_sources | length == 0
+
+- name: Ouvrir le port RDP aux seuls réseaux autorisés
+  ansible.posix.firewalld:
+    zone: "{{ xrdp_firewall_zone }}"
+    rich_rule: >-
+      rule family="{{ 'ipv6' if ':' in item else 'ipv4' }}"
+      source address="{{ item }}"
+      port port="{{ xrdp_port }}" protocol="tcp" accept
+    permanent: true
+    immediate: true
+    state: enabled
+  loop: "{{ xrdp_firewall_sources }}"

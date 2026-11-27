@@ -1,0 +1,128 @@
+---
+# Valeurs par défaut du rôle xrdp. Toutes sont surchargeables depuis l'inventaire.
+
+# ── Écoute réseau ──────────────────────────────────────────────────────────────
+# Port TCP du listener RDP (clé `port` de la section [Globals] de xrdp.ini).
+xrdp_port: 3389
+
+# ── TLS ────────────────────────────────────────────────────────────────────────
+# Le rôle impose `security_layer=tls` : la couche de sécurité RDP historique
+# (chiffrement RC4 natif) n'est jamais négociée.
+xrdp_tls_protocols: "TLSv1.2, TLSv1.3"
+# Chaîne de suites OpenSSL (clé `tls_ciphers`). Vide = choix d'OpenSSL.
+xrdp_tls_ciphers: ""
+xrdp_tls_cert_path: /etc/xrdp/cert.pem
+xrdp_tls_key_path: /etc/xrdp/key.pem
+# Certificat fourni par l'utilisateur (chemins sur le contrôleur Ansible).
+# Si les deux sont renseignés, ils sont copiés et aucun certificat n'est généré.
+xrdp_tls_cert_src: ""
+xrdp_tls_key_src: ""
+# Certificat auto-signé généré quand aucun certificat n'est fourni.
+# Il chiffre le flux mais n'authentifie pas le serveur : à remplacer par un
+# certificat émis par une autorité de confiance en production.
+xrdp_tls_common_name: "{{ ansible_facts['fqdn'] }}"
+xrdp_tls_san_dns:
+  - "{{ xrdp_tls_common_name }}"
+xrdp_tls_san_ip: "{{ [ansible_facts['default_ipv4']['address']] if (ansible_facts['default_ipv4']['address'] | default('')) else [] }}"
+xrdp_tls_key_size: 3072
+xrdp_tls_days: 825
+# Propriétaire de la clé privée (xrdp 0.9 tourne en root sur openSUSE Leap 15.6).
+xrdp_tls_key_owner: root
+xrdp_tls_key_group: root
+
+# Niveau de chiffrement annoncé (clé `crypt_level`).
+xrdp_crypt_level: high
+
+# Sections de backend retirées de xrdp.ini : seul le backend Xorg (xorgxrdp)
+# reste proposé. Avec Xvnc en tête de liste, un client prend Xvnc par défaut.
+xrdp_disabled_backends:
+  - Xvnc
+  - vnc-any
+  - neutrinordp-any
+
+# ── Sessions (sesman.ini) ──────────────────────────────────────────────────────
+# Plafond de sessions simultanées : à dimensionner sur la mémoire de l'hôte.
+xrdp_max_sessions: 10
+# true : une session déconnectée est fermée, chaque connexion repart à neuf.
+# false : reconnexion à la session existante. Exige xrdp_reconnect_validated
+# et un xrdp_disconnected_timelimit borné (voir tasks/validate.yml).
+xrdp_kill_disconnected: true
+# À passer à true seulement après avoir vérifié la reconnexion sur vos clients.
+xrdp_reconnect_validated: false
+# Secondes avant fermeture d'une session déconnectée (0 = jamais).
+xrdp_disconnected_timelimit: 300
+# Secondes d'inactivité avant déconnexion (0 = jamais).
+xrdp_idle_timelimit: 0
+# Identité de session. `Default` ne tient pas compte de la taille d'écran du
+# client : un redimensionnement ou une reconnexion retrouve le même Xorg.
+xrdp_session_policy: Default
+xrdp_max_login_retry: 4
+# Groupe Unix autorisé à ouvrir une session RDP. Vide = tout compte local
+# autorisé par PAM. Renseigné : le groupe est créé et l'appartenance exigée.
+xrdp_allowed_group: ""
+
+# ── Bureau ─────────────────────────────────────────────────────────────────────
+xrdp_desktop_packages:
+  - xrdp
+  - xorgxrdp
+  - xfce4-session
+  - xfwm4
+  - xfdesktop
+  - xfce4-panel
+  - xfce4-settings
+  - xfce4-notifyd
+  - xfce4-terminal
+  - xfce4-appfinder
+  - xfce4-pulseaudio-plugin
+  - thunar
+  - tumbler
+  - xdg-desktop-portal-gtk
+  - dbus-1-x11
+  - xterm
+# Applications supplémentaires (exemple : [MozillaFirefox, mousepad, ristretto]).
+xrdp_extra_packages: []
+# Commande de bureau lancée par startwm.sh pour chaque session.
+xrdp_session_command: startxfce4
+# Rendu OpenGL logiciel (llvmpipe), utile sur une machine virtuelle sans GPU.
+xrdp_software_rendering: true
+# À la sortie du bureau, demande à logind de terminer la session de
+# l'utilisateur, pour que les processus survivants ne la laissent pas en
+# état `closing` (voir templates/startwm.sh.j2).
+xrdp_reap_session_on_logout: true
+# Retire xfce4-power-manager (sans objet sur une machine virtuelle) et son
+# greffon de panneau du gabarit XFCE système.
+xrdp_remove_power_manager: true
+xrdp_xfce_panel_config: /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml
+
+# ── Audio ──────────────────────────────────────────────────────────────────────
+# Redirection du son de la session vers le client RDP via PipeWire.
+# Désactivée par défaut : elle remplace PulseAudio par PipeWire sur l'hôte.
+xrdp_audio_enabled: false
+# Paquets incompatibles avec pipewire-pulseaudio, retirés avant l'installation.
+xrdp_audio_conflicting_packages:
+  - pulseaudio
+xrdp_audio_packages:
+  - pipewire
+  - pipewire-pulseaudio
+  - wireplumber
+  - pipewire-module-xrdp
+# Fréquence native du canal rdpsnd de xrdp : aucun rééchantillonnage.
+xrdp_audio_clock_rate: 44100
+# Quantum du graphe PipeWire (taille de tampon, en échantillons).
+xrdp_audio_quantum: 2048
+# Fichiers du paquet pipewire-module-xrdp dont la présence est vérifiée.
+xrdp_audio_module_files:
+  - /etc/xdg/autostart/pipewire-xrdp.desktop
+  - /usr/lib64/pipewire-0.3/libpipewire-module-xrdp-pipewire.so
+
+# ── Pare-feu (firewalld) ───────────────────────────────────────────────────────
+# Le rôle ne touche au pare-feu que si cette variable vaut true.
+xrdp_firewall_open: false
+xrdp_firewall_zone: public
+# Réseaux sources autorisés (exemple : [192.0.2.0/24]). Vide = toute source
+# de la zone. Renseigné : une règle riche par réseau, pas d'ouverture globale.
+xrdp_firewall_sources: []
+
+# ── Services ───────────────────────────────────────────────────────────────────
+xrdp_service_enabled: true
+xrdp_service_state: started

@@ -1,0 +1,26 @@
+---
+- name: Valider les variables
+  ansible.builtin.import_tasks: validate.yml
+
+- name: Installer xrdp et le bureau XFCE
+  ansible.builtin.import_tasks: packages.yml
+
+- name: Mettre en place le certificat TLS
+  ansible.builtin.import_tasks: tls.yml
+
+- name: Configurer xrdp et sesman
+  ansible.builtin.import_tasks: config.yml
+
+- name: Préparer la session XFCE
+  ansible.builtin.import_tasks: desktop.yml
+
+- name: Configurer la redirection audio
+  ansible.builtin.import_tasks: audio.yml
+  when: xrdp_audio_enabled | bool
+
+- name: Ouvrir le port RDP dans firewalld
+  ansible.builtin.import_tasks: firewall.yml
+  when: xrdp_firewall_open | bool
+
+- name: Activer les services
+  ansible.builtin.import_tasks: service.yml

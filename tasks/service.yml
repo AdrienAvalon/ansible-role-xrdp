@@ -1,0 +1,11 @@
+---
+# xrdp écoute le port RDP ; xrdp-sesman crée les sessions Xorg (lié à xrdp
+# par BindsTo dans les unités du paquet).
+- name: Activer et démarrer xrdp-sesman et xrdp
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: "{{ xrdp_service_enabled | bool }}"
+    state: "{{ xrdp_service_state }}"
+  loop:
+    - xrdp-sesman
+    - xrdp

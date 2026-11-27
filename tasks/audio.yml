@@ -1,0 +1,65 @@
+---
+# PipeWire et PulseAudio sont exclusifs : pipewire-pulseaudio ne peut pas être
+# installé tant que pulseaudio est présent. Le retrait passe donc en premier.
+- name: Retirer les paquets incompatibles avec PipeWire
+  community.general.zypper:
+    name: "{{ xrdp_audio_conflicting_packages }}"
+    state: absent
+
+# pipewire-module-xrdp vient du dépôt Backports de Leap 15.6 (activé par défaut).
+- name: Installer PipeWire et le module xrdp
+  community.general.zypper:
+    name: "{{ xrdp_audio_packages }}"
+    state: present
+
+- name: Vérifier les fichiers du module xrdp
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop: "{{ xrdp_audio_module_files }}"
+  register: xrdp_audio_files
+
+- name: Exiger un module de redirection audio complet
+  ansible.builtin.assert:
+    that: xrdp_audio_files.results | map(attribute='stat.exists') | list is all
+    fail_msg: >-
+      pipewire-module-xrdp est incomplet (autostart ou bibliothèque absent) :
+      la redirection audio ne fonctionnera pas.
+    quiet: true
+  when: not ansible_check_mode
+
+- name: Créer le répertoire de configuration PipeWire
+  ansible.builtin.file:
+    path: /etc/pipewire/pipewire.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# Le graphe PipeWire est épinglé sur la fréquence du canal rdpsnd : sans cela,
+# il tourne à 48 kHz et rééchantillonne en continu vers 44,1 kHz.
+- name: Fixer la fréquence et le quantum du graphe PipeWire
+  ansible.builtin.template:
+    src: pipewire-xrdp.conf.j2
+    dest: /etc/pipewire/pipewire.conf.d/50-xrdp-audio.conf
+    owner: root
+    group: root
+    mode: "0644"
+
+# L'autostart du paquet pose clock.force-quantum à l'exécution ; ce réglage
+# n'est pas borné par min-quantum. Un second autostart, trié après, réapplique
+# la valeur choisie.
+- name: Installer le script de réglage du quantum
+  ansible.builtin.template:
+    src: xrdp-audio-tune.sh.j2
+    dest: /usr/local/bin/xrdp-audio-tune
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Lancer le réglage du quantum à l'ouverture de session
+  ansible.builtin.copy:
+    src: zz-xrdp-audio-tune.desktop
+    dest: /etc/xdg/autostart/zz-xrdp-audio-tune.desktop
+    owner: root
+    group: root
+    mode: "0644"

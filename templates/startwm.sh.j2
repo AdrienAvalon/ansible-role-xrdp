@@ -1,0 +1,36 @@
+#!/bin/sh
+# {{ ansible_managed }}
+# Lancé par xrdp-sesman pour chaque session, sous l'identité de l'utilisateur.
+
+if [ -r /etc/profile ]; then
+    . /etc/profile
+fi
+
+# xrdp fournit un serveur X11, pas une session Wayland.
+export XDG_SESSION_TYPE=x11
+{% if xrdp_software_rendering | bool %}
+
+# Pas de GPU : rendu OpenGL logiciel, sans tentative de pilote matériel.
+export LIBGL_ALWAYS_SOFTWARE=1
+export GALLIUM_DRIVER=llvmpipe
+{% endif %}
+{% if xrdp_reap_session_on_logout | bool %}
+
+# Pas d'`exec` : le script reprend la main quand le bureau se termine.
+# Certains processus lancés par la session (par exemple le client pw-cli de
+# pipewire-module-xrdp, qui doit rester connecté pour que le son fonctionne)
+# survivent au bureau. logind attend alors indéfiniment que la session se
+# vide et la laisse en état `closing`. On termine donc explicitement CETTE
+# session, sans toucher aux autres sessions du même utilisateur.
+# `kill-session` et non `terminate-session`, qui n'a aucun effet sur une
+# session déjà en état `closing`.
+{{ xrdp_session_command }}
+rc=$?
+if [ -n "${XDG_SESSION_ID:-}" ]; then
+    loginctl kill-session "$XDG_SESSION_ID" --signal=TERM 2>/dev/null || true
+fi
+exit "$rc"
+{% else %}
+
+exec {{ xrdp_session_command }}
+{% endif %}

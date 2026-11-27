@@ -1,0 +1,45 @@
+---
+- name: Vérifier la plateforme
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['os_family'] == 'Suse'
+    fail_msg: >-
+      Ce rôle n'est testé que sur openSUSE Leap 15.6 (famille Suse) ;
+      détecté : {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }}.
+    quiet: true
+
+- name: Vérifier les réglages de session
+  ansible.builtin.assert:
+    that:
+      - (xrdp_port | int) > 0 and (xrdp_port | int) < 65536
+      - (xrdp_max_sessions | int) > 0
+      - xrdp_session_policy in ['Default', 'UBD', 'UBI', 'UBC', 'UBDI', 'UBDC']
+      # La reconnexion à une session existante n'est acceptée que validée
+      # sur les clients et bornée dans le temps : une session abandonnée
+      # garde sa mémoire tant qu'elle n'est pas fermée.
+      - (xrdp_kill_disconnected | bool) or (xrdp_reconnect_validated | bool)
+      - >-
+        (xrdp_kill_disconnected | bool) or
+        ((xrdp_disconnected_timelimit | int) > 0 and (xrdp_disconnected_timelimit | int) <= 900)
+      # Une politique qui inclut la taille d'affichage ouvrirait un nouveau
+      # bureau à chaque changement de géométrie du client.
+      - (xrdp_kill_disconnected | bool) or xrdp_session_policy == 'Default'
+    fail_msg: >-
+      Réglages de session refusés. xrdp_kill_disconnected=false exige
+      xrdp_reconnect_validated=true, 0 < xrdp_disconnected_timelimit <= 900
+      et xrdp_session_policy=Default.
+    quiet: true
+
+- name: Vérifier les réglages TLS
+  ansible.builtin.assert:
+    that:
+      - (xrdp_tls_cert_src | length > 0) == (xrdp_tls_key_src | length > 0)
+      - xrdp_tls_protocols is search('TLSv1\.[23]')
+      - xrdp_tls_protocols is not search('TLSv1(\.[01])?(,|\s|$)')
+      - xrdp_tls_protocols is not search('SSL')
+      - (xrdp_tls_key_size | int) >= 2048
+    fail_msg: >-
+      Réglages TLS refusés : fournir à la fois xrdp_tls_cert_src et
+      xrdp_tls_key_src (ou aucun des deux), n'autoriser que TLSv1.2 ou
+      TLSv1.3, et une clé RSA d'au moins 2048 bits.
+    quiet: true

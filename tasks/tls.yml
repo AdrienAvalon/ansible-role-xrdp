@@ -1,0 +1,70 @@
+---
+- name: Copier le certificat fourni
+  ansible.builtin.copy:
+    src: "{{ xrdp_tls_cert_src }}"
+    dest: "{{ xrdp_tls_cert_path }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: xrdp_tls_cert_src | length > 0
+  notify: Redémarrer xrdp
+
+- name: Copier la clé privée fournie
+  ansible.builtin.copy:
+    src: "{{ xrdp_tls_key_src }}"
+    dest: "{{ xrdp_tls_key_path }}"
+    owner: "{{ xrdp_tls_key_owner }}"
+    group: "{{ xrdp_tls_key_group }}"
+    mode: "0600"
+  when: xrdp_tls_key_src | length > 0
+  no_log: true
+  notify: Redémarrer xrdp
+
+- name: Générer un certificat auto-signé
+  when: xrdp_tls_cert_src | length == 0
+  block:
+    # Les clients récents vérifient le nom dans le SAN, pas dans le CN :
+    # un certificat absent ou sans SAN est (re)généré, sinon il est conservé.
+    - name: Lire le SAN du certificat existant
+      ansible.builtin.command:
+        argv: [openssl, x509, -in, "{{ xrdp_tls_cert_path }}", -noout, -ext, subjectAltName]
+      register: xrdp_cert_san
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Générer le certificat et la clé
+      ansible.builtin.command:
+        argv:
+          - openssl
+          - req
+          - -x509
+          - -newkey
+          - "rsa:{{ xrdp_tls_key_size }}"
+          - -nodes
+          - -days
+          - "{{ xrdp_tls_days }}"
+          - -subj
+          - "/CN={{ xrdp_tls_common_name }}"
+          - -addext
+          - "subjectAltName={{ xrdp_tls_san }}"
+          - -keyout
+          - "{{ xrdp_tls_key_path }}"
+          - -out
+          - "{{ xrdp_tls_cert_path }}"
+      vars:
+        xrdp_tls_san: >-
+          {{ (xrdp_tls_san_dns | map('regex_replace', '^', 'DNS:') | list
+          + xrdp_tls_san_ip | map('regex_replace', '^', 'IP:') | list) | join(',') }}
+      when: xrdp_cert_san.rc != 0 or 'Subject Alternative Name' not in xrdp_cert_san.stdout
+      changed_when: true
+      notify: Redémarrer xrdp
+
+- name: Restreindre les droits de la clé privée
+  ansible.builtin.file:
+    path: "{{ xrdp_tls_key_path }}"
+    owner: "{{ xrdp_tls_key_owner }}"
+    group: "{{ xrdp_tls_key_group }}"
+    mode: "0600"
+  # En simulation sur un hôte neuf, la clé n'a pas encore été générée.
+  when: not ansible_check_mode or (xrdp_cert_san.rc | default(0)) == 0

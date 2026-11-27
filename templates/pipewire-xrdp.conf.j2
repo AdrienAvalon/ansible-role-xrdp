@@ -1,0 +1,10 @@
+# {{ ansible_managed }}
+# Graphe PipeWire aligné sur le canal son de xrdp : fréquence native de
+# rdpsnd (pas de rééchantillonnage) et quantum stable.
+context.properties = {
+    default.clock.rate          = {{ xrdp_audio_clock_rate }}
+    default.clock.allowed-rates = [ {{ xrdp_audio_clock_rate }} ]
+    default.clock.quantum       = {{ xrdp_audio_quantum }}
+    default.clock.min-quantum   = {{ xrdp_audio_quantum }}
+    default.clock.max-quantum   = {{ (xrdp_audio_quantum | int) * 2 }}
+}

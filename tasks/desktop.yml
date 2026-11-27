@@ -1,0 +1,22 @@
+---
+- name: Déployer startwm.sh (bureau lancé par sesman)
+  ansible.builtin.template:
+    src: startwm.sh.j2
+    dest: /etc/xrdp/startwm.sh
+    owner: root
+    group: root
+    mode: "0755"
+
+# Le gabarit de panneau XFCE peut encore référencer le greffon du gestionnaire
+# d'énergie une fois celui-ci retiré : chaque ouverture de session afficherait
+# alors un avertissement « greffon introuvable ».
+- name: Retirer le greffon power-manager du gabarit de panneau XFCE
+  ansible.builtin.script:
+    cmd: >-
+      xfce_panel_drop_plugin.py
+      {{ xrdp_xfce_panel_config | quote }}
+      power-manager-plugin
+    executable: "{{ ansible_facts['python']['executable'] }}"
+  register: xrdp_panel_fix
+  changed_when: xrdp_panel_fix.stdout | trim == 'changed'
+  when: xrdp_remove_power_manager | bool

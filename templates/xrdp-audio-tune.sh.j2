@@ -1,0 +1,16 @@
+#!/bin/sh
+# {{ ansible_managed }}
+# Réapplique le quantum PipeWire après l'autostart de pipewire-module-xrdp,
+# qui force sa propre valeur à l'exécution. Sans effet hors session xrdp.
+[ -n "${XRDP_SESSION:-}" ] || exit 0
+
+i=0
+while [ "$i" -lt 20 ]; do
+    pw-cli info 0 >/dev/null 2>&1 && break
+    i=$((i + 1))
+    sleep 0.5
+done
+# Laisser l'autostart du paquet poser sa valeur avant de la remplacer.
+sleep 3
+pw-metadata -n settings 0 clock.force-quantum {{ xrdp_audio_quantum }} >/dev/null 2>&1
+exit 0
