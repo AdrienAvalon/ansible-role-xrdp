@@ -1,0 +1,12 @@
+---
+profile: production
+# strict: false pour que l'entrée unique de .ansible-lint-ignore (schéma meta
+# qui ignore openSUSE 15.6) ne soit pas fatale. Toute autre violation du
+# profil production fait échouer l'analyse.
+strict: false
+
+exclude_paths:
+  - .venv/
+  - .cache/
+  - .ansible/
+  - .github/

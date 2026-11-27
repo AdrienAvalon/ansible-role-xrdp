@@ -1,0 +1,6 @@
+# Outils de test, versions utilisées pour la validation locale.
+ansible-core==2.22.0
+ansible-lint==26.11.1
+yamllint==1.38.0
+molecule==26.11.1
+molecule-plugins[podman]==26.11.0

@@ -1,0 +1,10 @@
+---
+- name: Converge
+  hosts: all
+  vars:
+    xrdp_audio_enabled: true
+    xrdp_allowed_group: rdpusers
+    xrdp_extra_packages:
+      - mousepad
+  roles:
+    - role: adriencros.xrdp

@@ -1,0 +1,31 @@
+---
+# Les collections de requirements.yml sont installées avant `molecule test`
+# (voir README et CI) ; l'étape dependency n'est donc pas jouée.
+dependency:
+  name: galaxy
+driver:
+  name: podman
+platforms:
+  - name: xrdp-leap156
+    image: registry.opensuse.org/opensuse/leap:15.6
+    dockerfile: Dockerfile.j2
+    pre_build_image: false
+    command: /usr/lib/systemd/systemd
+    systemd: always
+provisioner:
+  name: ansible
+  inventory:
+    host_vars:
+      xrdp-leap156:
+        ansible_python_interpreter: /usr/bin/python3.11
+verifier:
+  name: ansible
+scenario:
+  test_sequence:
+    - destroy
+    - syntax
+    - create
+    - converge
+    - idempotence
+    - verify
+    - destroy

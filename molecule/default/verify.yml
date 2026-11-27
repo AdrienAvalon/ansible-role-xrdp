@@ -1,0 +1,104 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Attendre le listener RDP
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: 3389
+        timeout: 30
+
+    - name: Lire l'état des services
+      ansible.builtin.service_facts:
+
+    - name: Vérifier que xrdp et xrdp-sesman tournent et sont activés
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.services[item].state == 'running'
+          - ansible_facts.services[item].status == 'enabled'
+        quiet: true
+      loop:
+        - xrdp.service
+        - xrdp-sesman.service
+
+    - name: Lire xrdp.ini et sesman.ini
+      ansible.builtin.slurp:
+        src: "{{ item }}"
+      loop:
+        - /etc/xrdp/xrdp.ini
+        - /etc/xrdp/sesman.ini
+      register: verify_ini
+
+    - name: Vérifier la configuration posée
+      vars:
+        xrdp_ini: "{{ verify_ini.results[0].content | b64decode }}"
+        sesman_ini: "{{ verify_ini.results[1].content | b64decode }}"
+      ansible.builtin.assert:
+        that:
+          - xrdp_ini is search('(?m)^security_layer=tls$')
+          - xrdp_ini is search('(?m)^ssl_protocols=TLSv1.2, TLSv1.3$')
+          - xrdp_ini is search('(?m)^rdpsnd=true$')
+          - xrdp_ini is not search('(?m)^\[(Xvnc|vnc-any|neutrinordp-any)\]')
+          - xrdp_ini is search('(?m)^\[Xorg\]$')
+          - sesman_ini is search('(?m)^AllowRootLogin=false$')
+          - sesman_ini is search('(?m)^TerminalServerUsers=rdpusers$')
+          - sesman_ini is search('(?m)^AlwaysGroupCheck=true$')
+          # Les sections non gérées par le rôle doivent être conservées.
+          - sesman_ini is search('(?m)^param=xrdp/xorg.conf$')
+        quiet: true
+
+    - name: Lire les droits de la clé privée
+      ansible.builtin.stat:
+        path: /etc/xrdp/key.pem
+      register: verify_key
+
+    - name: Vérifier les droits de la clé privée
+      ansible.builtin.assert:
+        that:
+          - verify_key.stat.exists
+          - verify_key.stat.mode == '0600'
+          - verify_key.stat.pw_name == 'root'
+        quiet: true
+
+    - name: Négocier une connexion RDP (sécurité historique puis TLS)
+      ansible.builtin.script:
+        cmd: rdp_neg_probe.py 127.0.0.1 3389
+        executable: /usr/bin/python3.11
+      register: verify_probe
+      changed_when: false
+
+    - name: Afficher le résultat de la sonde
+      ansible.builtin.debug:
+        var: verify_probe.stdout_lines
+
+    - name: Vérifier que seul TLS est accepté
+      ansible.builtin.assert:
+        that:
+          - "'legacy-rdp: refused' in verify_probe.stdout"
+          - "'tls: accepted' in verify_probe.stdout"
+          - "verify_probe.stdout is search('tls-version: TLSv1\\\\.[23]')"
+        quiet: true
+
+    - name: Vérifier le gabarit de panneau XFCE (XML valide, greffon retiré)
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3.11
+          - -c
+          - >-
+            import sys, xml.etree.ElementTree as ET;
+            t = ET.parse(sys.argv[1]);
+            bad = [p for p in t.iter('property') if p.get('value') == 'power-manager-plugin'];
+            sys.exit(1 if bad else 0)
+          - /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml
+      changed_when: false
+
+    - name: Vérifier le module audio et la configuration PipeWire
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - /usr/lib64/pipewire-0.3/libpipewire-module-xrdp-pipewire.so
+        - /etc/pipewire/pipewire.conf.d/50-xrdp-audio.conf
+        - /etc/xdg/autostart/zz-xrdp-audio-tune.desktop
+      register: verify_audio
+      failed_when: not verify_audio.stat.exists

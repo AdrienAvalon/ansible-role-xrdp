@@ -1,0 +1,7 @@
+# Image de test : openSUSE Leap 15.6 officielle + systemd (PID 1) + Python 3.11.
+FROM {{ item.image }}
+RUN zypper --non-interactive --gpg-auto-import-keys refresh \
+ && zypper --non-interactive install --no-recommends systemd python311 iproute2 \
+ && zypper clean --all
+STOPSIGNAL SIGRTMIN+3
+CMD ["/usr/lib/systemd/systemd"]
